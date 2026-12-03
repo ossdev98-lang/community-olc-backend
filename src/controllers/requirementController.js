@@ -10,6 +10,10 @@ async function listRequirements(req, res) {
     } = req.query;
 
     const where = {};
+    where[Op.and] = [
+      { status: { [Op.ne]: 'EXPIRED' } },
+      { expires_at: { [Op.gt]: new Date() } },
+    ];
     if (mine === 'true') {
       if (!req.user) return error(res, 'Authentication required', 401);
       where.user_id = req.user.id;
@@ -63,7 +67,12 @@ async function listRequirements(req, res) {
 
 async function getRequirement(req, res) {
   try {
-    const reqItem = await db.Requirement.findByPk(req.params.id, {
+    const reqItem = await db.Requirement.findOne({
+      where: {
+        id: req.params.id,
+        status: { [Op.ne]: 'EXPIRED' },
+        expires_at: { [Op.gt]: new Date() },
+      },
       include: [
         { model: db.Shop, as: 'shop', attributes: { exclude: ['business_documents'] } },
         { model: db.Category, as: 'category' },

@@ -18,7 +18,11 @@ async function getDashboard(req, res) {
     const unreadNotifications = await db.Notification.count({ where: { user_id: user.id, is_read: false } });
 
     const recentReqs = await db.Requirement.findAll({
-      where: { user_id: user.id },
+      where: {
+        user_id: user.id,
+        status: { [Op.ne]: 'EXPIRED' },
+        expires_at: { [Op.gt]: now },
+      },
       order: [['created_at', 'DESC']],
       limit: 5,
       include: [{ model: db.Shop, as: 'shop', attributes: ['id', 'shop_name'] }],

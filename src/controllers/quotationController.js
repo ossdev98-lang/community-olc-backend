@@ -7,9 +7,15 @@ async function sendQuotation(req, res) {
   try {
     const { conversationId } = req.params;
     const {
-      productName, modelNumber, availableQuantity, price, condition, warranty, message,
+      productName, modelNumber, condition, warranty, message,
     } = req.body;
+    const availableQuantity = req.body.availableQuantity ?? req.body.quantityAvailable;
+    const price = req.body.price ?? req.body.pricePerUnit;
     const user = req.user;
+
+    if (!String(productName || '').trim() || !Number.isInteger(Number(availableQuantity)) || Number(availableQuantity) < 1 || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+      return error(res, 'Product name, available quantity, and a valid price are required', 400);
+    }
 
     const conversation = await db.Conversation.findByPk(conversationId);
     if (!conversation) return error(res, 'Conversation not found', 404);
@@ -20,10 +26,10 @@ async function sendQuotation(req, res) {
     const quotation = await db.Quotation.create({
       conversation_id: conversationId,
       sender_user_id: user.id,
-      product_name: productName,
+      product_name: String(productName).trim(),
       model_number: modelNumber || null,
       available_quantity: parseInt(availableQuantity, 10) || 0,
-      price: price ? parseFloat(price) : null,
+      price: Number(price),
       condition: condition || null,
       warranty: warranty || null,
       message: message || null,

@@ -1,11 +1,18 @@
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
+const { Op } = require('sequelize');
 
 async function addBookmark(req, res) {
   try {
     const { requirementId } = req.params;
     const user = req.user;
-    const requirement = await db.Requirement.findByPk(requirementId);
+    const requirement = await db.Requirement.findOne({
+      where: {
+        id: requirementId,
+        status: { [Op.ne]: 'EXPIRED' },
+        expires_at: { [Op.gt]: new Date() },
+      },
+    });
     if (!requirement) return error(res, 'Requirement not found', 404);
     const bookmark = await db.Bookmark.findOne({ where: { user_id: user.id, requirement_id: requirementId } });
     if (bookmark) return error(res, 'Already bookmarked', 400);
@@ -38,6 +45,10 @@ async function listBookmarks(req, res) {
       offset: (parseInt(page, 10) - 1) * parseInt(limit, 10),
       include: [{
         model: db.Requirement, as: 'requirement',
+        where: {
+          status: { [Op.ne]: 'EXPIRED' },
+          expires_at: { [Op.gt]: new Date() },
+        },
         include: [
           { model: db.Shop, as: 'shop', attributes: ['id', 'shop_name', 'city', 'is_verified'] },
           { model: db.Category, as: 'category', attributes: ['id', 'name', 'label'] },
