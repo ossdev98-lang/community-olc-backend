@@ -1,6 +1,7 @@
 const db = require('../models');
 const { success, error, paginate } = require('../utils/responseHandler');
 const { Op } = require('sequelize');
+const { removeUploadedFiles } = require('../utils/uploadFiles');
 
 async function listRequirements(req, res) {
   try {
@@ -160,7 +161,7 @@ async function updateRequirement(req, res) {
 
     const {
       title, category, productName, modelNumber, partName, description,
-      quantity, condition, expectedPrice, location, duration,
+      quantity, condition, expectedPrice, location, duration, removedImageIds = [],
     } = req.body;
 
     const updates = {};
@@ -182,17 +183,48 @@ async function updateRequirement(req, res) {
       if (cat) updates.category_id = cat.id;
     }
 
+    const imageIdsToRemove = [...new Set(removedImageIds)];
+    const imagesToRemove = imageIdsToRemove.length
+      ? await db.RequirementImage.findAll({
+        where: { requirement_id: requirement.id, id: { [Op.in]: imageIdsToRemove } },
+      })
+      : [];
+    if (imagesToRemove.length !== imageIdsToRemove.length) {
+      await removeUploadedFiles('requirements', (req.files || []).map((file) => file.path));
+      return error(res, 'One or more selected images do not belong to this requirement', 400);
+    }
+
+    const currentImageCount = await db.RequirementImage.count({ where: { requirement_id: requirement.id } });
+    const remainingImageCount = currentImageCount - imagesToRemove.length;
+    if (remainingImageCount + (req.files?.length || 0) > 5) {
+      await removeUploadedFiles('requirements', (req.files || []).map((file) => file.path));
+      return error(res, `A requirement can have at most 5 images. Remove an image before adding more.`, 400);
+    }
+
+    if (imagesToRemove.length > 0) {
+      await removeUploadedFiles('requirements', imagesToRemove.map((image) => image.image_path));
+      await db.RequirementImage.destroy({
+        where: { requirement_id: requirement.id, id: { [Op.in]: imageIdsToRemove } },
+      });
+    }
     await requirement.update(updates);
+
     if (req.files?.length) {
-      const currentImageCount = await db.RequirementImage.count({ where: { requirement_id: requirement.id } });
-      if (currentImageCount + req.files.length > 5) {
-        return error(res, `A requirement can have at most 5 images. It currently has ${currentImageCount}.`, 400);
+      const currentImages = imagesToRemove.length
+        ? await db.RequirementImage.findAll({
+          where: { requirement_id: requirement.id },
+          order: [['display_order', 'ASC'], ['id', 'ASC']],
+        })
+        : [];
+      if (imagesToRemove.length > 0) {
+        await Promise.all(currentImages.map((image, index) => image.update({ display_order: index })));
       }
+      const nextDisplayOrder = imagesToRemove.length > 0 ? currentImages.length : currentImageCount;
       await db.RequirementImage.bulkCreate(
         req.files.map((file, index) => ({
           requirement_id: requirement.id,
           image_path: file.path.replace(/\\/g, '/'),
-          display_order: currentImageCount + index,
+          display_order: nextDisplayOrder + index,
         })),
       );
     }

@@ -1,31 +1,8 @@
-const fs = require('fs');
-const path = require('path');
 const db = require('../models');
-const config = require('../config/env');
 const { Op } = require('sequelize');
+const { removeUploadedFiles } = require('../utils/uploadFiles');
 
 const BATCH_SIZE = 100;
-
-async function removeUploadedFiles(folder, storedPaths) {
-  const fileNames = [...new Set(storedPaths
-    .filter(Boolean)
-    .map((storedPath) => path.basename(String(storedPath).replace(/\\/g, '/')))
-    .filter((fileName) => fileName && fileName !== '.' && fileName !== '..'))];
-  let firstFailure;
-
-  await Promise.all(fileNames.map(async (fileName) => {
-    const filePath = path.resolve(config.upload.dir, folder, fileName);
-    try {
-      await fs.promises.unlink(filePath);
-    } catch (err) {
-      if (err.code !== 'ENOENT') {
-        console.error(`Failed to remove expired ${folder} file ${fileName}:`, err.message);
-        if (!firstFailure) firstFailure = err;
-      }
-    }
-  }));
-  if (firstFailure) throw firstFailure;
-}
 
 async function runExpiryCheck() {
   const now = new Date();

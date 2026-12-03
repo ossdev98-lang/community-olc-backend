@@ -32,6 +32,10 @@ const updateSchema = z.object({
   expectedPrice: z.string().optional(),
   location: z.string().min(1).optional(),
   duration: z.string().optional(),
+  removedImageIds: z.union([
+    z.string().regex(/^[1-9]\d*$/).transform((id) => [Number(id)]),
+    z.array(z.string().regex(/^[1-9]\d*$/)).transform((ids) => ids.map(Number)),
+  ]).optional(),
 });
 
 const renewSchema = z.object({ duration: z.union([z.string().min(1), z.number().positive()]).optional() });
