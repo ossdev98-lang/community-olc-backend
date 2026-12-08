@@ -1,6 +1,9 @@
 const nodemailer = require('nodemailer');
+const path = require('path');
 const config = require('../config/env');
 
+const logoContentId = 'ozone-lapcare-logo';
+const logoPath = path.resolve(__dirname, '../logo/ozone_lapcare_icon_transparent.png');
 let transporter = null;
 
 function getTransporter() {
@@ -31,6 +34,15 @@ async function sendMail({ to, subject, html, text }) {
     subject,
     text,
     html,
+    attachments: html && html.includes(`cid:${logoContentId}`)
+      ? [{
+        filename: 'ozone_lapcare_icon_transparent.png',
+        path: logoPath,
+        cid: logoContentId,
+        contentType: 'image/png',
+        contentDisposition: 'inline',
+      }]
+      : [],
   });
 }
 
@@ -58,8 +70,10 @@ function emailShell({ preheader, content }) {
                   <td bgcolor="#102b40" style="padding:22px 28px;background-color:#102b40;border-radius:16px 16px 0 0;">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="46" height="46" align="center" valign="middle" bgcolor="#21afa9" style="width:46px;height:46px;border-radius:12px;background-color:#21afa9;color:#ffffff;font-size:15px;font-weight:800;letter-spacing:1px;">OLC</td>
-                        <td style="padding-left:12px;color:#ffffff;font-size:15px;font-weight:700;letter-spacing:1.2px;">OZONE LAPCARE<br><span style="color:#80ddd5;font-size:10px;font-weight:600;letter-spacing:3px;">COMMUNITY</span></td>
+                        <td width="70" height="75" valign="middle" style="width:70px;height:75px;">
+                          <img src="cid:${logoContentId}" width="70" height="75" alt="Ozone Lapcare" style="display:block;width:70px;height:75px;border:0;border-radius:11px;">
+                        </td>
+                        <td style="padding-left:16px;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:3px;">COMMUNITY<br><span style="color:#80ddd5;font-size:10px;font-weight:500;letter-spacing:1.5px;">BUSINESS NETWORK</span></td>
                       </tr>
                     </table>
                   </td>
@@ -93,8 +107,8 @@ function shopApprovalEmailHtml({ shopName, ownerName, loginUrl }) {
     preheader: `Good news, ${ownerName || 'Shop Owner'} - your shop has been approved.`,
     content: `
       <p style="margin:0 0 12px;color:#168d88;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;">Shop approval</p>
-      <h1 style="margin:0 0 12px;color:#102b40;font-size:28px;line-height:1.25;letter-spacing:-0.5px;">You're approved, ${safeOwnerName}!</h1>
-      <p style="margin:0 0 24px;color:#526779;font-size:15px;line-height:1.7;">Your shop has been reviewed and is now part of the Ozone Lapcare Community.</p>
+      <h1 style="margin:0 0 12px;color:#102b40;font-size:28px;line-height:1.25;letter-spacing:-0.5px;">Hi, ${safeOwnerName}</h1>
+      <p style="margin:0 0 24px;color:#526779;font-size:15px;line-height:1.7;">Your shop is approved and now part of the Ozone Lapcare Community.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f0faf9" style="width:100%;margin:0 0 24px;border:1px solid #d5efec;border-radius:12px;background-color:#f0faf9;">
         <tr>
           <td style="padding:18px 20px;">
@@ -118,7 +132,7 @@ function shopApprovalEmailHtml({ shopName, ownerName, loginUrl }) {
 }
 
 function shopApprovalEmailText({ shopName, ownerName, loginUrl }) {
-  return `YOU'RE APPROVED, ${ownerName || 'Shop Owner'}!\n\nYour shop "${shopName}" has been reviewed and is now part of the Ozone Lapcare Community.\n\nYour shop is live. You can now post requirements, connect with other businesses, and receive inquiries from the community.\n\nOpen your shop dashboard: ${loginUrl}\n\nThanks for being part of OLC Community.`;
+  return `Hi, ${ownerName || 'Shop Owner'}\n\nYour shop "${shopName}" is approved and now part of the Ozone Lapcare Community.\n\nYour shop is live. You can now post requirements, connect with other businesses, and receive inquiries from the community.\n\nOpen your shop dashboard: ${loginUrl}\n\nThanks for being part of OLC Community.`;
 }
 
 function passwordResetEmailHtml({ otp }) {
