@@ -162,7 +162,7 @@ async function approveShop(req, res) {
         to: user.email,
         subject: `Congratulations! Your shop "${shop.shop_name}" is approved`,
         html: shopApprovalEmailHtml({ shopName: shop.shop_name, ownerName: user.name, loginUrl }),
-        text: shopApprovalEmailText({ shopName: shop.shop_name, ownerName: user.name }),
+        text: shopApprovalEmailText({ shopName: shop.shop_name, ownerName: user.name, loginUrl }),
       });
     } catch (mailErr) {
       console.error('Failed to send shop approval email:', mailErr.message);
