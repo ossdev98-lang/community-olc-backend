@@ -1,6 +1,8 @@
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
 const { Op } = require('sequelize');
+const config = require('../config/env');
+const { sendMail, shopApprovalEmailHtml, shopApprovalEmailText } = require('../utils/mailer');
 
 async function adminDashboard(req, res) {
   try {
@@ -153,6 +155,19 @@ async function approveShop(req, res) {
       message: `Your shop "${shop.shop_name}" has been approved by admin`,
       related_id: shop.id, related_type: 'shop',
     });
+
+    try {
+      const loginUrl = `${config.frontendUrl}/login`;
+      await sendMail({
+        to: user.email,
+        subject: `Congratulations! Your shop "${shop.shop_name}" is approved`,
+        html: shopApprovalEmailHtml({ shopName: shop.shop_name, ownerName: user.name, loginUrl }),
+        text: shopApprovalEmailText({ shopName: shop.shop_name, ownerName: user.name }),
+      });
+    } catch (mailErr) {
+      console.error('Failed to send shop approval email:', mailErr.message);
+    }
+
     return success(res, 'Shop approved', { shop });
   } catch (err) {
     return error(res, err.message || 'Failed to approve shop', 500);

@@ -39,15 +39,15 @@ const registerSchema = z.object({
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 const forgotSchema = z.object({ email: z.string().email() });
-const verifyOtpSchema = z.object({ email: z.string().email(), otp: z.string().length(6) });
-const resetSchema = z.object({ email: z.string().email(), otp: z.string().length(6), password: z.string().min(6) });
+const verifyOtpSchema = z.object({ email: z.string().email(), otp: z.string().regex(/^\d{6}$/) });
+const resetSchema = z.object({ email: z.string().email(), otp: z.string().regex(/^\d{6}$/), password: z.string().min(6) });
 
 router.post('/register', authLimiter, uploadLogo.single('logo'), uploadErrorHandler, validationMiddleware(registerSchema), authController.register);
 router.post('/login', authLimiter, validationMiddleware(loginSchema), authController.login);
 router.post('/logout', authController.logout);
 router.post('/forgot-password', authLimiter, validationMiddleware(forgotSchema), authController.forgotPassword);
-router.post('/verify-otp', validationMiddleware(verifyOtpSchema), authController.verifyOtp);
-router.post('/reset-password', validationMiddleware(resetSchema), authController.resetPassword);
+router.post('/verify-otp', authLimiter, validationMiddleware(verifyOtpSchema), authController.verifyOtp);
+router.post('/reset-password', authLimiter, validationMiddleware(resetSchema), authController.resetPassword);
 router.get('/me', authMiddleware, authController.me);
 router.post('/refresh-token', authController.refreshToken);
 

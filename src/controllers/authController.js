@@ -1,9 +1,11 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const config = require('../config/env');
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
 const { generateToken, generateRefreshToken } = require('../utils/generateToken');
+const { sendMail, passwordResetEmailHtml, passwordResetEmailText } = require('../utils/mailer');
 
 const PUBLIC_FIELDS = ['id', 'name', 'email', 'mobile', 'role', 'status', 'is_verified', 'last_login', 'created_at', 'updated_at'];
 
@@ -159,43 +161,91 @@ async function logout(req, res) {
 
 async function forgotPassword(req, res) {
   const { email } = req.body;
-  const user = await db.User.findOne({ where: { email } });
-  if (!user) return success(res, 'If an account exists, a reset OTP has been sent.');
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  await db.OtpVerification.create({
-    email,
-    otp,
-    purpose: 'FORGOT_PASSWORD',
-    expires_at: new Date(Date.now() + 15 * 60 * 1000),
-  });
-  console.log(`[OTP] ${email}: ${otp} (SMS provider not configured)`);
-  return success(res, 'If an account exists, a reset OTP has been sent.');
+  try {
+    const user = await db.User.findOne({ where: { email } });
+    if (!user) return success(res, 'If an account exists, a reset OTP has been sent.');
+
+    await db.OtpVerification.update(
+      { is_used: true },
+      { where: { email, purpose: 'FORGOT_PASSWORD', is_used: false } },
+    );
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpRecord = await db.OtpVerification.create({
+      email,
+      otp,
+      purpose: 'FORGOT_PASSWORD',
+      expires_at: new Date(Date.now() + 15 * 60 * 1000),
+    });
+
+    try {
+      const delivery = await sendMail({
+        to: user.email,
+        subject: 'Reset your Ozone Lapcare Community password',
+        html: passwordResetEmailHtml({ otp }),
+        text: passwordResetEmailText({ otp }),
+      });
+      if (delivery.skipped) {
+        await otpRecord.update({ is_used: true });
+        return error(res, 'Password reset email is not configured', 503);
+      }
+    } catch (mailErr) {
+      await otpRecord.update({ is_used: true });
+      console.error('Failed to send password reset email:', mailErr.message);
+      return error(res, 'Failed to send password reset email', 502);
+    }
+
+    return success(res, 'If an account exists, a reset OTP has been sent.');
+  } catch (err) {
+    console.error('Failed to process password reset request:', err.message);
+    return error(res, 'Failed to process password reset request', 500);
+  }
 }
 
 async function verifyOtp(req, res) {
   const { email, otp } = req.body;
-  const record = await db.OtpVerification.findOne({
-    where: { email, otp, purpose: 'FORGOT_PASSWORD', is_used: false },
-    order: [['created_at', 'DESC']],
-  });
-  if (!record) return error(res, 'Invalid or expired OTP', 400);
-  if (record.expires_at < new Date()) return error(res, 'OTP expired', 400);
-  await record.update({ is_used: true });
-  return success(res, 'OTP verified');
+  try {
+    const record = await db.OtpVerification.findOne({
+      where: { email, otp, purpose: 'FORGOT_PASSWORD', is_used: false },
+      order: [['created_at', 'DESC']],
+    });
+    if (!record) return error(res, 'Invalid or expired OTP', 400);
+    if (record.expires_at <= new Date()) return error(res, 'OTP expired', 400);
+    await record.update({ verified_at: new Date() });
+    return success(res, 'OTP verified');
+  } catch (err) {
+    console.error('Failed to verify password reset OTP:', err.message);
+    return error(res, 'Failed to verify OTP', 500);
+  }
 }
 
 async function resetPassword(req, res) {
   const { email, otp, password } = req.body;
-  const record = await db.OtpVerification.findOne({
-    where: { email, otp, purpose: 'FORGOT_PASSWORD', is_used: true },
-    order: [['created_at', 'DESC']],
-  });
-  if (!record) return error(res, 'OTP verification required', 400);
-  const user = await db.User.findOne({ where: { email } });
-  if (!user) return error(res, 'User not found', 404);
-  user.password = await bcrypt.hash(password, 10);
-  await user.save();
-  return success(res, 'Password reset successful');
+  try {
+    const result = await db.sequelize.transaction(async (transaction) => {
+      const record = await db.OtpVerification.findOne({
+        where: { email, otp, purpose: 'FORGOT_PASSWORD', is_used: false },
+        order: [['created_at', 'DESC']],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!record) return { message: 'Invalid or expired OTP', statusCode: 400 };
+      if (!record.verified_at) return { message: 'OTP verification required', statusCode: 400 };
+      if (record.expires_at <= new Date()) return { message: 'OTP expired', statusCode: 400 };
+
+      const user = await db.User.findOne({ where: { email }, transaction });
+      if (!user) return { message: 'User not found', statusCode: 404 };
+
+      user.password = await bcrypt.hash(password, 10);
+      await user.save({ transaction });
+      await record.update({ is_used: true }, { transaction });
+      return { success: true };
+    });
+    if (!result.success) return error(res, result.message, result.statusCode);
+    return success(res, 'Password reset successful');
+  } catch (err) {
+    console.error('Failed to reset password:', err.message);
+    return error(res, 'Failed to reset password', 500);
+  }
 }
 
 module.exports = {

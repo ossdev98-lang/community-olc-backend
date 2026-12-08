@@ -35,4 +35,12 @@ module.exports = {
     maxHours: parseInt(process.env.MAX_EXPIRY_HOURS, 10) || 72,
   },
   smsProvider: process.env.SMS_PROVIDER || null,
+  smtp: {
+    host: process.env.SMTP_HOST || 'localhost',
+    port: parseInt(process.env.SMTP_PORT, 10) || 587,
+    user: process.env.SMTP_USER || null,
+    pass: process.env.SMTP_PASS || null,
+    from: process.env.SMTP_FROM || 'OLC Community <noreply@olc.local>',
+    secure: process.env.SMTP_SECURE === 'true',
+  },
 };
