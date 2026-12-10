@@ -105,7 +105,29 @@ async function listInquiries(req, res) {
         },
       ],
     });
-    return success(res, 'Inquiries fetched', { conversations: await attachParticipantShops(conversations) });
+    const items = await attachParticipantShops(conversations);
+    const conversationIds = items.map((conversation) => conversation.id);
+    const unreadRows = conversationIds.length
+      ? await db.Message.findAll({
+        attributes: [
+          'conversation_id',
+          [db.Sequelize.fn('COUNT', db.Sequelize.col('id')), 'unread_count'],
+        ],
+        where: {
+          conversation_id: { [db.Sequelize.Op.in]: conversationIds },
+          sender_user_id: { [db.Sequelize.Op.ne]: user.id },
+          is_read: false,
+        },
+        group: ['conversation_id'],
+        raw: true,
+      })
+      : [];
+    const unreadCounts = new Map(unreadRows.map((row) => [String(row.conversation_id), Number(row.unread_count)]));
+    const conversationsWithUnreadCounts = items.map((conversation) => ({
+      ...conversation,
+      unreadCount: unreadCounts.get(String(conversation.id)) || 0,
+    }));
+    return success(res, 'Inquiries fetched', { conversations: conversationsWithUnreadCounts });
   } catch (err) {
     return error(res, err.message || 'Failed to fetch inquiries', 500);
   }
