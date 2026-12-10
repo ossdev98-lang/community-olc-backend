@@ -1,6 +1,7 @@
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
 const { isExpired } = require('../services/expiryService');
+const { dispatchPushNotification } = require('../services/pushNotificationService');
 const { getIO } = require('../sockets');
 const { notifyNewInquiry, notifyContactShared } = require('../sockets/chatSocket');
 
@@ -50,7 +51,7 @@ async function createInquiry(req, res) {
     });
     if (existing) return success(res, 'Conversation already exists', { conversation: existing });
 
-    const conversation = await db.sequelize.transaction(async (transaction) => {
+    const { conversation, notification } = await db.sequelize.transaction(async (transaction) => {
       const createdConversation = await db.Conversation.create({
         requirement_id: Number(requirement.id),
         owner_user_id: Number(requirement.user_id),
@@ -59,7 +60,7 @@ async function createInquiry(req, res) {
         last_message_at: new Date(),
       }, { transaction });
 
-      await db.Notification.create({
+      const createdNotification = await db.Notification.create({
         user_id: Number(requirement.user_id),
         type: 'new_inquiry',
         title: 'New Inquiry Received',
@@ -68,9 +69,10 @@ async function createInquiry(req, res) {
         related_type: 'conversation',
       }, { transaction });
 
-      return createdConversation;
+      return { conversation: createdConversation, notification: createdNotification };
     });
 
+    await dispatchPushNotification(notification);
     const io = getIO();
     if (io) notifyNewInquiry(io, requirement.user_id, conversation, requirement);
 
@@ -181,14 +183,14 @@ async function shareContact(req, res) {
     const otherUserId = conversation.owner_user_id === req.user.id
       ? conversation.interested_user_id
       : conversation.owner_user_id;
-    const contactShare = await db.sequelize.transaction(async (transaction) => {
+    const { contactShare, notification } = await db.sequelize.transaction(async (transaction) => {
       const share = await db.ContactShare.create({
         conversation_id: conversation.id,
         shared_by_user_id: req.user.id,
         contact_name: req.user.name,
         contact_mobile: req.user.mobile,
       }, { transaction });
-      await db.Notification.create({
+      const createdNotification = await db.Notification.create({
         user_id: otherUserId,
         type: 'contact_shared',
         title: 'Contact Details Shared',
@@ -196,9 +198,10 @@ async function shareContact(req, res) {
         related_id: conversation.id,
         related_type: 'conversation',
       }, { transaction });
-      return share;
+      return { contactShare: share, notification: createdNotification };
     });
 
+    await dispatchPushNotification(notification);
     const shareWithSender = { ...contactShare.toJSON(), sharedBy: { id: req.user.id, name: req.user.name } };
     const io = getIO();
     if (io) notifyContactShared(io, conversation, { id: req.user.id, name: req.user.name }, shareWithSender);

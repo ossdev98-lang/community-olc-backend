@@ -1,5 +1,6 @@
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
+const { dispatchPushNotification } = require('../services/pushNotificationService');
 const { Op } = require('sequelize');
 const config = require('../config/env');
 const { sendMail, shopApprovalEmailHtml, shopApprovalEmailText } = require('../utils/mailer');
@@ -150,11 +151,12 @@ async function approveShop(req, res) {
     const user = await db.User.findByPk(shop.user_id);
     await user.update({ status: 'APPROVED', is_verified: true });
     await db.AdminLog.create({ admin_user_id: req.user.id, action: 'APPROVE_SHOP', entity_type: 'shop', entity_id: shop.id });
-    await db.Notification.create({
+    const notification = await db.Notification.create({
       user_id: user.id, type: 'shop_approved', title: 'Shop Approved',
       message: `Your shop "${shop.shop_name}" has been approved by admin`,
       related_id: shop.id, related_type: 'shop',
     });
+    await dispatchPushNotification(notification);
 
     try {
       const loginUrl = `${config.frontendUrl}/login`;
@@ -184,11 +186,12 @@ async function rejectShop(req, res) {
     const user = await db.User.findByPk(shop.user_id);
     await user.update({ status: 'REJECTED' });
     await db.AdminLog.create({ admin_user_id: req.user.id, action: 'REJECT_SHOP', entity_type: 'shop', entity_id: shop.id, details: reason });
-    await db.Notification.create({
+    const notification = await db.Notification.create({
       user_id: user.id, type: 'shop_rejected', title: 'Shop Rejected',
       message: reason ? `Your shop "${shop.shop_name}" was rejected. Reason: ${reason}` : `Your shop "${shop.shop_name}" was rejected.`,
       related_id: shop.id, related_type: 'shop',
     });
+    await dispatchPushNotification(notification);
     return success(res, 'Shop rejected', { shop });
   } catch (err) {
     return error(res, err.message || 'Failed to reject shop', 500);

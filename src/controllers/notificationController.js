@@ -1,5 +1,6 @@
 const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
+const { isPushConfigured } = require('../services/pushNotificationService');
 
 async function listNotifications(req, res) {
   try {
@@ -47,4 +48,37 @@ async function unreadCount(req, res) {
   }
 }
 
-module.exports = { listNotifications, markRead, markAllRead, unreadCount };
+async function registerPushSubscription(req, res) {
+  try {
+    if (!isPushConfigured()) return error(res, 'Firebase push is not configured on the server', 503);
+    await db.PushSubscription.upsert({
+      user_id: req.user.id,
+      token: req.body.token,
+    });
+    return success(res, 'Push subscription registered');
+  } catch (err) {
+    console.error('Failed to register push subscription:', err);
+    return error(res, err.message || 'Failed to register push subscription', 500);
+  }
+}
+
+async function removePushSubscription(req, res) {
+  try {
+    await db.PushSubscription.destroy({
+      where: { user_id: req.user.id, token: req.body.token },
+    });
+    return success(res, 'Push subscription removed');
+  } catch (err) {
+    console.error('Failed to remove push subscription:', err);
+    return error(res, err.message || 'Failed to remove push subscription', 500);
+  }
+}
+
+module.exports = {
+  listNotifications,
+  markRead,
+  markAllRead,
+  unreadCount,
+  registerPushSubscription,
+  removePushSubscription,
+};

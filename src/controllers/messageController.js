@@ -2,6 +2,7 @@ const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
 const { getIO } = require('../sockets');
 const { notifyNewMessage } = require('../sockets/chatSocket');
+const { dispatchPushNotification } = require('../services/pushNotificationService');
 
 async function sendMessage(req, res) {
   try {
@@ -34,7 +35,7 @@ async function sendMessage(req, res) {
 
     const otherUserId = conversation.owner_user_id === user.id ? conversation.interested_user_id : conversation.owner_user_id;
 
-    await db.Notification.create({
+    const notification = await db.Notification.create({
       user_id: otherUserId,
       type: 'new_message',
       title: 'New Message',
@@ -42,6 +43,7 @@ async function sendMessage(req, res) {
       related_id: conversationId,
       related_type: 'conversation',
     });
+    await dispatchPushNotification(notification);
 
     const io = getIO();
     if (io) notifyNewMessage(io, conversation, fullMessage, user);

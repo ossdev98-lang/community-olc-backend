@@ -27,6 +27,7 @@ module.exports = (sequelize) => {
     User.hasMany(models.Quotation, { foreignKey: 'sender_user_id', as: 'quotations' });
     User.hasMany(models.Bookmark, { foreignKey: 'user_id', as: 'bookmarks' });
     User.hasMany(models.Notification, { foreignKey: 'user_id', as: 'notifications' });
+    User.hasMany(models.PushSubscription, { foreignKey: 'user_id', as: 'pushSubscriptions' });
     User.hasMany(models.Report, { foreignKey: 'reporter_user_id', as: 'reports' });
     User.hasMany(models.Report, { foreignKey: 'reported_user_id', as: 'reportsReceived' });
     User.hasMany(models.ContactShare, { foreignKey: 'shared_by_user_id', as: 'contactShares' });

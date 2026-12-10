@@ -2,6 +2,7 @@ const db = require('../models');
 const { success, error } = require('../utils/responseHandler');
 const { getIO } = require('../sockets');
 const { notifyNewQuotation } = require('../sockets/chatSocket');
+const { dispatchPushNotification } = require('../services/pushNotificationService');
 
 async function sendQuotation(req, res) {
   try {
@@ -48,14 +49,15 @@ async function sendQuotation(req, res) {
 
     const otherUserId = conversation.owner_user_id === user.id ? conversation.interested_user_id : conversation.owner_user_id;
 
-    await db.Notification.create({
+    const notification = await db.Notification.create({
       user_id: otherUserId,
       type: 'new_quotation',
       title: 'New Quotation',
       message: `${user.name} sent a quotation for "${conversation.requirementTitle || 'your requirement'}"`,
-      related_id: quotation.id,
-      related_type: 'quotation',
+      related_id: conversation.id,
+      related_type: 'conversation',
     });
+    await dispatchPushNotification(notification);
 
     const full = await db.Quotation.findByPk(quotation.id, {
       include: [{ model: db.User, as: 'sender', attributes: ['id', 'name', 'email'] }],
