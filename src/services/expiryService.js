@@ -4,6 +4,13 @@ const { removeUploadedFiles } = require('../utils/uploadFiles');
 
 const BATCH_SIZE = 100;
 
+function isExpired(requirement) {
+  const expiresAt = requirement?.expires_at ?? requirement?.expiresAt;
+  return requirement?.status !== 'ACTIVE'
+    || !expiresAt
+    || new Date(expiresAt).getTime() <= Date.now();
+}
+
 async function runExpiryCheck() {
   const now = new Date();
   let removed = 0;
@@ -86,4 +93,4 @@ async function runExpiryCheck() {
   return removed;
 }
 
-module.exports = { runExpiryCheck };
+module.exports = { isExpired, runExpiryCheck };
