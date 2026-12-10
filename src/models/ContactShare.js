@@ -9,6 +9,7 @@ module.exports = (sequelize) => {
     shared_by_user_id: { type: DataTypes.INTEGER, allowNull: false },
     contact_name: { type: DataTypes.STRING, allowNull: false },
     contact_mobile: { type: DataTypes.STRING, allowNull: false },
+    created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   }, {
     tableName: 'contact_shares',
     underscored: true,

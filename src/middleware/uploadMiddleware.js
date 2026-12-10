@@ -36,11 +36,12 @@ function fileFilter(allowedTypes, allowedExtensions = []) {
 const imageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
 const requirementImageTypes = [...imageTypes, 'image/heic', 'image/heif'];
 const documentTypes = [...imageTypes, 'application/pdf'];
+const chatAttachmentTypes = [...documentTypes, 'image/heic', 'image/heif'];
 
 const uploadLogo = multer({ storage: storageFor('logos'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(imageTypes) });
 const uploadDocument = multer({ storage: storageFor('documents'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(documentTypes) });
 const uploadRequirementImages = multer({ storage: storageFor('requirements'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(requirementImageTypes, ['.heic', '.heif']) });
-const uploadChat = multer({ storage: storageFor('chat'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(documentTypes) });
+const uploadChat = multer({ storage: storageFor('chat'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(chatAttachmentTypes, ['.heic', '.heif']) });
 
 function uploadErrorHandler(err, req, res, next) {
   if (err instanceof multer.MulterError) {
