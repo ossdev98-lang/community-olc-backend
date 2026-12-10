@@ -26,19 +26,20 @@ function storageFor(folder) {
   });
 }
 
-function fileFilter(allowedTypes) {
+function fileFilter(allowedTypes, allowedExtensions = []) {
   return (req, file, cb) => {
-    if (allowedTypes.includes(file.mimetype)) return cb(null, true);
+    if (allowedTypes.includes(file.mimetype) || allowedExtensions.includes(path.extname(file.originalname).toLowerCase())) return cb(null, true);
     cb(new Error(`Invalid file type: ${file.mimetype}. Allowed: ${allowedTypes.join(', ')}`));
   };
 }
 
 const imageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const requirementImageTypes = [...imageTypes, 'image/heic', 'image/heif'];
 const documentTypes = [...imageTypes, 'application/pdf'];
 
 const uploadLogo = multer({ storage: storageFor('logos'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(imageTypes) });
 const uploadDocument = multer({ storage: storageFor('documents'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(documentTypes) });
-const uploadRequirementImages = multer({ storage: storageFor('requirements'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(imageTypes) });
+const uploadRequirementImages = multer({ storage: storageFor('requirements'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(requirementImageTypes, ['.heic', '.heif']) });
 const uploadChat = multer({ storage: storageFor('chat'), limits: { fileSize: config.upload.maxFileSize }, fileFilter: fileFilter(documentTypes) });
 
 function uploadErrorHandler(err, req, res, next) {
