@@ -6,6 +6,7 @@ const path = require('path');
 const config = require('./config/env');
 const { connectDatabase } = require('./config/database');
 const { errorMiddleware } = require('./middleware/errorMiddleware');
+const heicImageMiddleware = require('./middleware/heicImageMiddleware');
 const { initSocket } = require('./sockets/index');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 
@@ -43,6 +44,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/uploads', uploadRoutes);
 
+app.get('/uploads/:folder/:filename', heicImageMiddleware);
 app.use('/uploads', express.static(path.resolve(config.upload.dir)));
 
 app.get('/api/health', (req, res) => res.json({ success: true, message: 'OLC Backend running' }));
